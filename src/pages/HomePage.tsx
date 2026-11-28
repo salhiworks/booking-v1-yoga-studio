@@ -10,22 +10,26 @@ import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import type { Service } from "@/types/database";
 
 export default function HomePage() {
-  const { settings } = useBusinessSettings();
+  const { settings, error: settingsError, refresh: refreshSettings } = useBusinessSettings();
   const [services, setServices] = useState<Service[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
+  const [servicesReload, setServicesReload] = useState(0);
   const [preselectedService, setPreselectedService] = useState<Service | null>(null);
 
   useEffect(() => {
+    setServicesError(false);
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("is_active", true)
         .order("price", { ascending: true });
+      setServicesError(!!error);
       setServices(data ?? []);
       setLoadingServices(false);
     })();
-  }, []);
+  }, [servicesReload]);
 
   function scrollToBook() {
     const el = document.getElementById("book");
@@ -50,6 +54,11 @@ export default function HomePage() {
         <Booking
           services={services}
           settings={settings}
+          loadError={servicesError || settingsError}
+          onRetryLoad={() => {
+            if (servicesError) setServicesReload((n) => n + 1);
+            if (settingsError) refreshSettings();
+          }}
           preselectedService={preselectedService}
           onClearPreselect={() => setPreselectedService(null)}
         />

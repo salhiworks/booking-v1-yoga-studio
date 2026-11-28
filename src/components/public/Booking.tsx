@@ -12,12 +12,11 @@ import {
   formatHourLabel,
   formatPrice,
   isSameDay,
-  startOfDay,
   toDbDate,
   toDbTime,
 } from "@/lib/utils";
 import { bookingImage } from "@/lib/images";
-import { businessNow } from "@/lib/businessTime";
+import { businessNow, businessToday, DEFAULT_TIME_ZONE, resolveTimeZone } from "@/lib/businessTime";
 import type {
   BlockedDate,
   BusinessHour,
@@ -31,8 +30,20 @@ type Step = 1 | 2 | 3 | 4;
 interface Props {
   services: Service[];
   settings: BusinessSettings | null;
+  loadError: boolean;
+  onRetryLoad: () => void;
   preselectedService: Service | null;
   onClearPreselect: () => void;
+}
+
+const SETUP_TITLE = "Online booking isn't set up yet.";
+const SETUP_SQL = "Site owner: run the Full Setup SQL from the guide in the Supabase SQL Editor.";
+const SETUP_TIME_ZONE = "Site owner: choose your business time zone in the dashboard Settings.";
+const LOAD_FAILED = "We couldn't load the available times. Please try again.";
+
+interface SetupNotice {
+  title: string;
+  detail: string;
 }
 
 interface FormData {
@@ -44,7 +55,9 @@ interface FormData {
 
 const emptyForm: FormData = { full_name: "", email: "", phone: "", notes: "" };
 
-export function Booking({ services, settings, preselectedService, onClearPreselect }: Props) {
+export function Booking({ services, settings, loadError, onRetryLoad, preselectedService, onClearPreselect }: Props) {
+  // The studio's time zone (null: the settings row has a missing or invalid time_zone).
+  const timeZone = resolveTimeZone(settings);
   const [step, setStep] = useState<Step>(1);
   const [service, setService] = useState<Service | null>(null);
   const [date, setDate] = useState<Date | null>(null);
@@ -65,7 +78,14 @@ export function Booking({ services, settings, preselectedService, onClearPresele
   const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(() => startOfDay(businessNow(settings?.time_zone)));
+  const [refError, setRefError] = useState(false);
+  const [refReload, setRefReload] = useState(0);
+  const [calendarMonth, setCalendarMonth] = useState(() => businessToday(timeZone ?? DEFAULT_TIME_ZONE));
+
+  // The calendar starts on the studio's current month once its time zone is known.
+  useEffect(() => {
+    if (timeZone) setCalendarMonth(businessToday(timeZone));
+  }, [timeZone]);
 
   // Pre-select service if user clicked Reserve on a card
   useEffect(() => {
@@ -83,30 +103,45 @@ export function Booking({ services, settings, preselectedService, onClearPresele
 
   // Load business hours and blocked dates once (publicly readable for availability)
   useEffect(() => {
+    setRefError(false);
     (async () => {
       const [hoursRes, blockedRes] = await Promise.all([
         supabase.from("business_hours").select("*").order("weekday"),
         supabase.from("blocked_dates").select("*"),
       ]);
+      setRefError(!!(hoursRes.error || blockedRes.error));
       setBusinessHours(hoursRes.data ?? []);
       setBlockedDates(blockedRes.data ?? []);
     })();
-  }, []);
+  }, [refReload]);
+
+  // Production never shows an empty or made-up schedule when loading failed: offer "try again".
+  const loadFailed = import.meta.env.PROD && (loadError || refError);
+  const retryLoad = () => {
+    if (loadError) onRetryLoad();
+    if (refError) setRefReload((n) => n + 1);
+  };
+
+  // Shown instead of the class times when the time zone setting is unusable.
+  const setupNotice: SetupNotice | null =
+    timeZone === null
+      ? { title: SETUP_TITLE, detail: settings?.time_zone === undefined ? SETUP_SQL : SETUP_TIME_ZONE }
+      : null;
 
   // Group classes: several students may request the same class, so existing
   // requests never remove a class time. Visitors cannot read bookings at all.
 
   const availableSlots = useMemo<TimeSlot[]>(() => {
-    if (!service || !date) return [];
+    if (!service || !date || !timeZone) return [];
     return buildAvailableSlots({
       date,
       service,
       businessHours,
       blockedDates,
       settings,
-      now: businessNow(settings?.time_zone),
+      now: businessNow(timeZone),
     });
-  }, [service, date, businessHours, blockedDates, settings]);
+  }, [service, date, businessHours, blockedDates, settings, timeZone]);
 
   const canContinue = useMemo(() => {
     if (step === 1) return !!service;
@@ -254,14 +289,22 @@ export function Booking({ services, settings, preselectedService, onClearPresele
             <Stepper step={step} />
 
             <div className="mt-7 surface-raised p-6 md:p-9 min-h-[480px] flex flex-col">
-              {step === 1 && (
+              {loadFailed && (
+                <div className="my-auto text-center">
+                  <p className="text-ink font-medium">{LOAD_FAILED}</p>
+                  <button onClick={retryLoad} className="btn-primary mt-5">
+                    Try again
+                  </button>
+                </div>
+              )}
+              {!loadFailed && step === 1 && (
                 <Step1
                   services={services}
                   selectedId={service?.id ?? null}
                   onSelect={(s) => setService(s)}
                 />
               )}
-              {step === 2 && (
+              {!loadFailed && step === 2 && (
                 <Step2
                   service={service!}
                   date={date}
@@ -277,11 +320,12 @@ export function Booking({ services, settings, preselectedService, onClearPresele
                   loadingSlots={loadingSlots}
                   calendarMonth={calendarMonth}
                   setCalendarMonth={setCalendarMonth}
-                  timeZone={settings?.time_zone}
+                  today={businessToday(timeZone ?? DEFAULT_TIME_ZONE)}
+                  setupNotice={setupNotice}
                   notice={error}
                 />
               )}
-              {step === 3 && (
+              {!loadFailed && step === 3 && (
                 <Step3
                   form={form}
                   setForm={setForm}
@@ -290,7 +334,7 @@ export function Booking({ services, settings, preselectedService, onClearPresele
               )}
               {step === 4 && success && <Step4 success={success} onAgain={reset} />}
 
-              {step !== 4 && (
+              {!loadFailed && step !== 4 && (
                 <div className="mt-auto pt-8 flex items-center justify-between gap-3 border-t border-stone-100">
                   <button
                     onClick={() => {
@@ -505,7 +549,8 @@ function Step2({
   loadingSlots,
   calendarMonth,
   setCalendarMonth,
-  timeZone,
+  today,
+  setupNotice,
   notice,
 }: {
   service: Service;
@@ -519,7 +564,8 @@ function Step2({
   loadingSlots: boolean;
   calendarMonth: Date;
   setCalendarMonth: (d: Date) => void;
-  timeZone?: string;
+  today: Date;
+  setupNotice: SetupNotice | null;
   notice?: string | null;
 }) {
   return (
@@ -537,7 +583,7 @@ function Step2({
             onSelect={setDate}
             businessHours={businessHours}
             blockedDates={blockedDates}
-            timeZone={timeZone}
+            today={today}
           />
         </div>
       </div>
@@ -554,7 +600,12 @@ function Step2({
           </div>
         )}
         <div className="mt-5 min-h-[280px]">
-          {!date ? (
+          {setupNotice ? (
+            <div className="surface p-8 text-center">
+              <p className="text-ink font-medium">{setupNotice.title}</p>
+              <p className="mt-2 text-[13.5px] text-ink-muted">{setupNotice.detail}</p>
+            </div>
+          ) : !date ? (
             <div className="h-full flex items-center justify-center text-stone-300 text-[14px] surface p-10">
               No date selected
             </div>
@@ -744,7 +795,7 @@ function MiniCalendar({
   onSelect,
   businessHours,
   blockedDates,
-  timeZone,
+  today,
 }: {
   month: Date;
   onMonthChange: (d: Date) => void;
@@ -752,9 +803,9 @@ function MiniCalendar({
   onSelect: (d: Date) => void;
   businessHours: BusinessHour[];
   blockedDates: BlockedDate[];
-  timeZone?: string;
+  /** Midnight of the studio's current day (businessToday). */
+  today: Date;
 }) {
-  const today = startOfDay(businessNow(timeZone));
   const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
   const lastOfMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0);
 

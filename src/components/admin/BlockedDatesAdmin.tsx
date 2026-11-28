@@ -3,6 +3,8 @@ import { Loader2, Plus, Trash2, CalendarX2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { combineDateAndTime, formatDateLong } from "@/lib/utils";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { parseDateKey } from "@/lib/businessTime";
 import type { BlockedDate } from "@/types/database";
 
 export function BlockedDatesAdmin() {
@@ -12,6 +14,7 @@ export function BlockedDatesAdmin() {
   const [reason, setReason] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const todayKey = useBusinessToday();
 
   async function load() {
     setLoading(true);
@@ -50,8 +53,8 @@ export function BlockedDatesAdmin() {
     await supabase.from("blocked_dates").delete().eq("id", id);
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Upcoming vs past on the studio's day (its time zone, not the device's).
+  const today = parseDateKey(todayKey);
   const upcoming = items.filter((b) => combineDateAndTime(b.blocked_date, "00:00:00") >= today);
   const past = items.filter((b) => combineDateAndTime(b.blocked_date, "00:00:00") < today);
 

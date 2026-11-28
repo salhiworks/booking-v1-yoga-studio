@@ -3,7 +3,9 @@ import { CalendarCheck2, Clock3, CheckCircle2, Sparkles, ArrowUpRight } from "lu
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { combineDateAndTime, formatDateLong, formatHourLabel, toDbDate } from "@/lib/utils";
+import { combineDateAndTime, formatDateLong, formatHourLabel } from "@/lib/utils";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { parseDateKey } from "@/lib/businessTime";
 import type { Appointment, Service } from "@/types/database";
 
 interface Stats {
@@ -17,10 +19,12 @@ export function Overview() {
   const [stats, setStats] = useState<Stats>({ upcoming: 0, pending: 0, completed: 0, activeServices: 0 });
   const [upcoming, setUpcoming] = useState<Array<Appointment & { service?: Service | null }>>([]);
   const [loading, setLoading] = useState(true);
+  // The studio's today (its time zone, not the device's).
+  const todayKey = useBusinessToday();
 
   useEffect(() => {
     (async () => {
-      const today = toDbDate(new Date());
+      const today = todayKey;
 
       const [apptRes, servicesRes] = await Promise.all([
         supabase
@@ -49,7 +53,7 @@ export function Overview() {
       setUpcoming(upcomingList.slice(0, 6));
       setLoading(false);
     })();
-  }, []);
+  }, [todayKey]);
 
   const today = new Date();
   const greeting =
@@ -64,7 +68,7 @@ export function Overview() {
       <PageHeader
         eyebrow="Overview"
         title={`${greeting} — here's your studio today.`}
-        description={formatDateLong(today)}
+        description={formatDateLong(parseDateKey(todayKey))}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">

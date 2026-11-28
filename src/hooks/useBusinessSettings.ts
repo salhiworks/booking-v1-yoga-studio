@@ -5,20 +5,23 @@ import type { BusinessSettings } from "@/types/database";
 interface State {
   settings: BusinessSettings | null;
   loading: boolean;
+  error: boolean;
   refresh: () => Promise<void>;
 }
 
 export function useBusinessSettings(): State {
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   const load = async () => {
     try {
-      const { data } = await supabase
+      const { data, error: e } = await supabase
         .from("business_settings")
         .select("*")
         .limit(1)
         .maybeSingle();
+      setError(!!e);
       setSettings(data ?? null);
     } finally {
       setLoading(false);
@@ -29,5 +32,5 @@ export function useBusinessSettings(): State {
     load();
   }, []);
 
-  return { settings, loading, refresh: load };
+  return { settings, loading, error, refresh: load };
 }

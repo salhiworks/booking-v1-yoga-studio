@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { cn } from "@/lib/utils";
 import type { BusinessSettings } from "@/types/database";
+import { DEFAULT_TIME_ZONE, timeZoneOptions } from "@/lib/businessTime";
 
 const DEFAULT_SETTINGS: Omit<BusinessSettings, "id" | "created_at"> = {
   business_name: "Sāva Yoga",
@@ -12,6 +13,7 @@ const DEFAULT_SETTINGS: Omit<BusinessSettings, "id" | "created_at"> = {
   business_address: "12 Linden Lane, Old Town",
   slot_interval_minutes: 30,
   booking_notice_hours: 2,
+  time_zone: DEFAULT_TIME_ZONE,
 };
 
 interface Props {
@@ -68,7 +70,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
         business_address: settings.business_address,
         slot_interval_minutes: Math.max(5, settings.slot_interval_minutes ?? 30),
         booking_notice_hours: Math.max(0, settings.booking_notice_hours ?? 0),
-        time_zone: settings.time_zone?.trim() || "America/New_York",
+        time_zone: settings.time_zone || DEFAULT_TIME_ZONE,
       })
       .eq("id", settings.id);
     setSaving(false);
@@ -167,14 +169,18 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
                 onChange={(e) => set("booking_notice_hours", Number(e.target.value))}
               />
             </Field>
-            <Field label="Time Zone" hint="IANA time zone, e.g. America/New_York">
-              <input
-                type="text"
+            <Field label="Time Zone" hint="Bookings, availability and booking notice use this time zone.">
+              <select
                 className="field-input"
-                placeholder="America/New_York"
-                value={settings.time_zone ?? ""}
+                value={settings.time_zone || DEFAULT_TIME_ZONE}
                 onChange={(e) => set("time_zone", e.target.value)}
-              />
+              >
+                {timeZoneOptions(settings.time_zone || DEFAULT_TIME_ZONE).map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
 
