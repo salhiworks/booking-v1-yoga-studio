@@ -17,6 +17,7 @@ export function Appointments() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<AppointmentWithService | null>(null);
   const [saving, setSaving] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -51,13 +52,22 @@ export function Appointments() {
 
   async function changeStatus(id: string, status: AppointmentStatus) {
     setSaving(true);
+    setUpdateError(null);
     const prev = items;
+    const prevOpen = open;
     setItems((cur) => cur.map((x) => (x.id === id ? { ...x, status } : x)));
     setOpen((cur) => (cur && cur.id === id ? { ...cur, status } : cur));
 
     const { error } = await supabase.from("appointments").update({ status }).eq("id", id);
     if (error) {
+      // Keep the previous value.
       setItems(prev);
+      setOpen((cur) => (cur && cur.id === id && prevOpen ? prevOpen : cur));
+      setUpdateError(
+        error.code === "23P01"
+          ? "This time overlaps another booking."
+          : error.message || "Could not update this reservation. Please try again."
+      );
     }
     setSaving(false);
   }
@@ -160,9 +170,13 @@ export function Appointments() {
       {open && (
         <AppointmentDrawer
           appointment={open}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            setUpdateError(null);
+          }}
           onChangeStatus={changeStatus}
           saving={saving}
+          error={updateError}
         />
       )}
     </div>
@@ -174,11 +188,13 @@ function AppointmentDrawer({
   onClose,
   onChangeStatus,
   saving,
+  error,
 }: {
   appointment: AppointmentWithService;
   onClose: () => void;
   onChangeStatus: (id: string, s: AppointmentStatus) => void;
   saving: boolean;
+  error?: string | null;
 }) {
   const start = combineDateAndTime(appointment.appointment_date, appointment.start_time);
   const end = combineDateAndTime(appointment.appointment_date, appointment.end_time);
@@ -253,6 +269,11 @@ function AppointmentDrawer({
               );
             })}
           </div>
+          {error && (
+            <div className="mt-3 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+              {error}
+            </div>
+          )}
         </div>
       </div>
     </div>

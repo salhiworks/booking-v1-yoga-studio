@@ -48,6 +48,7 @@ export interface BusinessSettings {
   business_address: string;
   slot_interval_minutes: number;
   booking_notice_hours: number;
+  time_zone?: string;
   created_at: string;
 }
 

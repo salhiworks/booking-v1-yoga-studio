@@ -68,6 +68,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
         business_address: settings.business_address,
         slot_interval_minutes: Math.max(5, settings.slot_interval_minutes ?? 30),
         booking_notice_hours: Math.max(0, settings.booking_notice_hours ?? 0),
+        time_zone: settings.time_zone?.trim() || "America/New_York",
       })
       .eq("id", settings.id);
     setSaving(false);
@@ -164,6 +165,15 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
                 className="field-input"
                 value={settings.booking_notice_hours ?? 0}
                 onChange={(e) => set("booking_notice_hours", Number(e.target.value))}
+              />
+            </Field>
+            <Field label="Time Zone" hint="IANA time zone, e.g. America/New_York">
+              <input
+                type="text"
+                className="field-input"
+                placeholder="America/New_York"
+                value={settings.time_zone ?? ""}
+                onChange={(e) => set("time_zone", e.target.value)}
               />
             </Field>
           </div>

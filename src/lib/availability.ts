@@ -1,5 +1,4 @@
 import type {
-  Appointment,
   BlockedDate,
   BusinessHour,
   BusinessSettings,
@@ -18,8 +17,9 @@ interface BuildSlotsInput {
   service: Service;
   businessHours: BusinessHour[];
   blockedDates: BlockedDate[];
-  appointments: Appointment[];
   settings: BusinessSettings | null;
+  /** The business wall clock (see businessTime.ts). */
+  now: Date;
 }
 
 /**
@@ -31,16 +31,17 @@ interface BuildSlotsInput {
  *  - business_settings.slot_interval_minutes
  *  - business_settings.booking_notice_hours
  *  - blocked_dates skipped entirely
- *  - existing appointments overlap (ignores cancelled)
- *  - overlap rule: new_start < existing_end AND new_end > existing_start
+ *
+ * Group classes: several students may request the same class, so existing
+ * requests never remove a class time (the database checks each request).
  */
 export function buildAvailableSlots({
   date,
   service,
   businessHours,
   blockedDates,
-  appointments,
   settings,
+  now,
 }: BuildSlotsInput): TimeSlot[] {
   if (!service) return [];
 
@@ -58,7 +59,6 @@ export function buildAvailableSlots({
   const slotInterval = Math.max(5, settings?.slot_interval_minutes ?? 30);
   const noticeHours = Math.max(0, settings?.booking_notice_hours ?? 0);
   const noticeMs = noticeHours * 60 * 60 * 1000;
-  const now = new Date();
   const earliestStart = new Date(now.getTime() + noticeMs);
 
   const dayStart = combineDateAndTime(dateStr, hour.start_time);
@@ -67,11 +67,6 @@ export function buildAvailableSlots({
   if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
     return [];
   }
-
-  // Filter relevant appointments for this date (ignore cancelled)
-  const dayAppointments = appointments.filter(
-    (a) => a.appointment_date === dateStr && a.status !== "cancelled"
-  );
 
   const intervalMs = slotInterval * 60 * 1000;
   const durationMs = service.duration_minutes * 60 * 1000;
@@ -89,14 +84,6 @@ export function buildAvailableSlots({
     // Respect booking notice
     if (start.getTime() < earliestStart.getTime()) continue;
 
-    // Overlap with any existing appointment
-    const conflicts = dayAppointments.some((a) => {
-      const aStart = combineDateAndTime(a.appointment_date, a.start_time);
-      const aEnd = combineDateAndTime(a.appointment_date, a.end_time);
-      return start.getTime() < aEnd.getTime() && end.getTime() > aStart.getTime();
-    });
-    if (conflicts) continue;
-
     slots.push({
       start,
       end,
@@ -112,17 +99,20 @@ export function isDateBookable({
   date,
   businessHours,
   blockedDates,
+  now,
 }: {
   date: Date;
   businessHours: BusinessHour[];
   blockedDates: BlockedDate[];
+  /** The business wall clock (see businessTime.ts). */
+  now: Date;
 }): boolean {
   const dateStr = toDbDate(date);
   if (blockedDates.some((b) => b.blocked_date === dateStr)) return false;
   const hour = businessHours.find((h) => h.weekday === date.getDay());
   if (!hour || !hour.is_open) return false;
   // do not allow past dates
-  const today = new Date();
+  const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const probe = new Date(date);
   probe.setHours(0, 0, 0, 0);

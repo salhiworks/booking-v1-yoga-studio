@@ -17,8 +17,8 @@ import {
   toDbTime,
 } from "@/lib/utils";
 import { bookingImage } from "@/lib/images";
+import { businessNow } from "@/lib/businessTime";
 import type {
-  Appointment,
   BlockedDate,
   BusinessHour,
   BusinessSettings,
@@ -64,9 +64,8 @@ export function Booking({ services, settings, preselectedService, onClearPresele
 
   const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
-  const [dayAppointments, setDayAppointments] = useState<Appointment[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(startOfDay(new Date()));
+  const [calendarMonth, setCalendarMonth] = useState(() => startOfDay(businessNow(settings?.time_zone)));
 
   // Pre-select service if user clicked Reserve on a card
   useEffect(() => {
@@ -94,28 +93,8 @@ export function Booking({ services, settings, preselectedService, onClearPresele
     })();
   }, []);
 
-  // Whenever the date changes, fetch that day's appointments to compute conflicts
-  useEffect(() => {
-    if (!date) {
-      setDayAppointments([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingSlots(true);
-    (async () => {
-      const { data } = await supabase
-        .from("appointments")
-        .select("*")
-        .eq("appointment_date", toDbDate(date));
-      if (!cancelled) {
-        setDayAppointments(data ?? []);
-        setLoadingSlots(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [date]);
+  // Group classes: several students may request the same class, so existing
+  // requests never remove a class time. Visitors cannot read bookings at all.
 
   const availableSlots = useMemo<TimeSlot[]>(() => {
     if (!service || !date) return [];
@@ -124,10 +103,10 @@ export function Booking({ services, settings, preselectedService, onClearPresele
       service,
       businessHours,
       blockedDates,
-      appointments: dayAppointments,
       settings,
+      now: businessNow(settings?.time_zone),
     });
-  }, [service, date, businessHours, blockedDates, dayAppointments, settings]);
+  }, [service, date, businessHours, blockedDates, settings]);
 
   const canContinue = useMemo(() => {
     if (step === 1) return !!service;
@@ -172,6 +151,12 @@ export function Booking({ services, settings, preselectedService, onClearPresele
       });
 
       if (insertError) {
+        if (insertError.code === "23P01") {
+          setError(insertError.message || "That time was just booked. Please choose another time.");
+          setSlot(null);
+          setStep(2);
+          return;
+        }
         setError(insertError.message || "We couldn't reserve that time. Please try again.");
         return;
       }
@@ -292,6 +277,8 @@ export function Booking({ services, settings, preselectedService, onClearPresele
                   loadingSlots={loadingSlots}
                   calendarMonth={calendarMonth}
                   setCalendarMonth={setCalendarMonth}
+                  timeZone={settings?.time_zone}
+                  notice={error}
                 />
               )}
               {step === 3 && (
@@ -308,6 +295,7 @@ export function Booking({ services, settings, preselectedService, onClearPresele
                   <button
                     onClick={() => {
                       if (step === 1) return;
+                      setError(null);
                       setStep((s) => (s - 1) as Step);
                     }}
                     disabled={step === 1}
@@ -321,7 +309,10 @@ export function Booking({ services, settings, preselectedService, onClearPresele
 
                   {step < 3 && (
                     <button
-                      onClick={() => setStep((s) => (s + 1) as Step)}
+                      onClick={() => {
+                        setError(null);
+                        setStep((s) => (s + 1) as Step);
+                      }}
                       disabled={!canContinue}
                       className={cn(
                         "btn-primary",
@@ -369,7 +360,7 @@ function Stepper({ step }: { step: Step }) {
     { n: 1, label: "Class" },
     { n: 2, label: "Date & time" },
     { n: 3, label: "Your details" },
-    { n: 4, label: "Confirmed" },
+    { n: 4, label: "Requested" },
   ];
   return (
     <ol className="flex items-center w-full">
@@ -514,6 +505,8 @@ function Step2({
   loadingSlots,
   calendarMonth,
   setCalendarMonth,
+  timeZone,
+  notice,
 }: {
   service: Service;
   date: Date | null;
@@ -526,6 +519,8 @@ function Step2({
   loadingSlots: boolean;
   calendarMonth: Date;
   setCalendarMonth: (d: Date) => void;
+  timeZone?: string;
+  notice?: string | null;
 }) {
   return (
     <div className="animate-fadeUp grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -542,6 +537,7 @@ function Step2({
             onSelect={setDate}
             businessHours={businessHours}
             blockedDates={blockedDates}
+            timeZone={timeZone}
           />
         </div>
       </div>
@@ -552,6 +548,11 @@ function Step2({
           {date ? formatDateLong(date) : "Select a date to see open times."}
         </p>
 
+        {notice && (
+          <div className="mt-5 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+            {notice}
+          </div>
+        )}
         <div className="mt-5 min-h-[280px]">
           {!date ? (
             <div className="h-full flex items-center justify-center text-stone-300 text-[14px] surface p-10">
@@ -614,7 +615,7 @@ function Step3({
     <div className="animate-fadeUp">
       <h3 className="font-display text-[26px] text-ink">Your details</h3>
       <p className="mt-2 text-ink-muted text-[14.5px]">
-        Just a few details so we can hold your spot.
+        Just a few details so the studio can confirm your spot.
       </p>
 
       <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -703,11 +704,11 @@ function Step4({
         <Check className="w-7 h-7" />
       </div>
       <h3 className="font-display text-[36px] sm:text-[44px] leading-tight text-ink">
-        You're on the mat.
+        Your request is in.
       </h3>
       <p className="mt-3 text-ink-muted max-w-md">
-        Thank you, {success.full_name.split(" ")[0]}. Your reservation has been
-        received — we'll send a quiet confirmation to {success.email}.
+        Thank you, {success.full_name.split(" ")[0]}. Your request has been
+        received — the studio will confirm your spot by email at {success.email}.
       </p>
 
       <div className="mt-8 w-full max-w-md surface p-6 text-left">
@@ -743,6 +744,7 @@ function MiniCalendar({
   onSelect,
   businessHours,
   blockedDates,
+  timeZone,
 }: {
   month: Date;
   onMonthChange: (d: Date) => void;
@@ -750,8 +752,9 @@ function MiniCalendar({
   onSelect: (d: Date) => void;
   businessHours: BusinessHour[];
   blockedDates: BlockedDate[];
+  timeZone?: string;
 }) {
-  const today = startOfDay(new Date());
+  const today = startOfDay(businessNow(timeZone));
   const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
   const lastOfMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0);
 
@@ -812,7 +815,7 @@ function MiniCalendar({
         {cells.map((cell, i) => {
           if (!cell) return <div key={i} />;
           const isPast = cell < today;
-          const bookable = !isPast && isDateBookable({ date: cell, businessHours, blockedDates });
+          const bookable = !isPast && isDateBookable({ date: cell, businessHours, blockedDates, now: today });
           const isSelected = !!selected && isSameDay(cell, selected);
           const isToday = isSameDay(cell, today);
           return (
