@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -17,6 +17,7 @@ export function BusinessHoursAdmin() {
   const [loading, setLoading] = useState(true);
   const [savingIdx, setSavingIdx] = useState<number | null>(null);
   const [savedIdx, setSavedIdx] = useState<number | null>(null);
+  const rowId = useId();
 
   async function load() {
     setLoading(true);
@@ -81,7 +82,9 @@ export function BusinessHoursAdmin() {
           {hours.map((h, idx) => (
             <div key={h.id} className="p-5 md:p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
               <div className="md:col-span-3">
-                <div className="font-display text-[20px] text-ink">{WEEKDAYS[h.weekday]}</div>
+                <div id={`${rowId}-${h.weekday}-day`} className="font-display text-[20px] text-ink">
+                  {WEEKDAYS[h.weekday]}
+                </div>
                 <div className="text-[12px] text-stone-400 uppercase tracking-wider2 mt-0.5">
                   {h.is_open ? "Open" : "Closed"}
                 </div>
@@ -98,8 +101,16 @@ export function BusinessHoursAdmin() {
                 </label>
               </div>
               <div className="md:col-span-2">
-                <label className="field-label">Opens</label>
+                <label
+                  id={`${rowId}-${h.weekday}-opens-label`}
+                  htmlFor={`${rowId}-${h.weekday}-opens`}
+                  className="field-label"
+                >
+                  Opens
+                </label>
                 <input
+                  id={`${rowId}-${h.weekday}-opens`}
+                  aria-labelledby={`${rowId}-${h.weekday}-day ${rowId}-${h.weekday}-opens-label`}
                   type="time"
                   disabled={!h.is_open}
                   value={(h.start_time ?? "").slice(0, 5)}
@@ -108,8 +119,16 @@ export function BusinessHoursAdmin() {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="field-label">Closes</label>
+                <label
+                  id={`${rowId}-${h.weekday}-closes-label`}
+                  htmlFor={`${rowId}-${h.weekday}-closes`}
+                  className="field-label"
+                >
+                  Closes
+                </label>
                 <input
+                  id={`${rowId}-${h.weekday}-closes`}
+                  aria-labelledby={`${rowId}-${h.weekday}-day ${rowId}-${h.weekday}-closes-label`}
                   type="time"
                   disabled={!h.is_open}
                   value={(h.end_time ?? "").slice(0, 5)}

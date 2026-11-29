@@ -3,8 +3,15 @@ import { MapPin, Mail, Phone, Instagram, Facebook } from "lucide-react";
 import { Lotus } from "@/components/icons/Lotus";
 import type { BusinessSettings } from "@/types/database";
 
+// Social profiles: add your profile URL to show its icon. Entries without a URL stay hidden.
+const SOCIAL_LINKS: { label: string; href: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+  { label: "Instagram", href: "", Icon: Instagram },
+  { label: "Facebook", href: "", Icon: Facebook },
+];
+
 export function Footer({ settings }: { settings: BusinessSettings | null }) {
   const name = settings?.business_name || "Sāva Yoga";
+  const socialLinks = SOCIAL_LINKS.filter((link) => link.href);
   return (
     <footer id="visit" className="relative pt-24 pb-10 bg-stone-600 text-ivory-50 overflow-hidden">
       <div className="absolute inset-0 -z-0 opacity-10 bg-grain pointer-events-none" />
@@ -26,10 +33,13 @@ export function Footer({ settings }: { settings: BusinessSettings | null }) {
               A quiet, modern studio for thoughtful yoga practice — breath,
               movement, and stillness, held with care.
             </p>
-            <div className="mt-7 flex gap-3">
-              <SocialLink Icon={Instagram} label="Instagram" />
-              <SocialLink Icon={Facebook} label="Facebook" />
-            </div>
+            {socialLinks.length > 0 && (
+              <div className="mt-7 flex gap-3">
+                {socialLinks.map(({ label, href, Icon }) => (
+                  <SocialLink key={label} Icon={Icon} label={label} href={href} />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="md:col-span-3">
@@ -86,10 +96,18 @@ export function Footer({ settings }: { settings: BusinessSettings | null }) {
   );
 }
 
-function SocialLink({ Icon, label }: { Icon: React.ComponentType<{ className?: string }>; label: string }) {
+function SocialLink({
+  Icon,
+  label,
+  href,
+}: {
+  Icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  href: string;
+}) {
   return (
     <a
-      href="#"
+      href={href}
       aria-label={label}
       className="w-10 h-10 rounded-full border border-ivory-50/15 bg-ivory-50/5 flex items-center justify-center text-ivory-50/80 hover:bg-ivory-50 hover:text-ink transition-colors"
     >

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Loader2, Plus, Trash2, CalendarX2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -14,6 +14,7 @@ export function BlockedDatesAdmin() {
   const [reason, setReason] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldId = useId();
   const todayKey = useBusinessToday();
 
   async function load() {
@@ -72,8 +73,9 @@ export function BlockedDatesAdmin() {
             <h2 className="font-display text-[22px] text-ink mb-4">Block a new date</h2>
             <div className="space-y-4">
               <div>
-                <label className="field-label">Date</label>
+                <label htmlFor={`${fieldId}-date`} className="field-label">Date</label>
                 <input
+                  id={`${fieldId}-date`}
                   type="date"
                   required
                   className="field-input"
@@ -82,8 +84,9 @@ export function BlockedDatesAdmin() {
                 />
               </div>
               <div>
-                <label className="field-label">Reason (optional)</label>
+                <label htmlFor={`${fieldId}-reason`} className="field-label">Reason (optional)</label>
                 <input
+                  id={`${fieldId}-reason`}
                   className="field-input"
                   placeholder="Holiday closure, instructor retreat…"
                   value={reason}

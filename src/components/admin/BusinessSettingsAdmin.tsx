@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -39,6 +39,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
   // The time zone stored in the settings row (the reminder follows the saved value, not the select).
   const [savedTimeZone, setSavedTimeZone] = useState<string>(DEFAULT_TIME_ZONE);
   const [tzReminderDismissed, setTzReminderDismissed] = useState(readTzReminderDismissed);
+  const fieldId = useId();
 
   const dismissTzReminder = () => {
     setTzReminderDismissed(true);
@@ -135,30 +136,34 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
           </div>
 
           <div className="space-y-4">
-            <Field label="Studio name">
+            <Field label="Studio name" htmlFor={`${fieldId}-name`}>
               <input
+                id={`${fieldId}-name`}
                 className="field-input"
                 value={settings.business_name ?? ""}
                 onChange={(e) => set("business_name", e.target.value)}
               />
             </Field>
-            <Field label="Studio email">
+            <Field label="Studio email" htmlFor={`${fieldId}-email`}>
               <input
+                id={`${fieldId}-email`}
                 type="email"
                 className="field-input"
                 value={settings.business_email ?? ""}
                 onChange={(e) => set("business_email", e.target.value)}
               />
             </Field>
-            <Field label="Studio phone">
+            <Field label="Studio phone" htmlFor={`${fieldId}-phone`}>
               <input
+                id={`${fieldId}-phone`}
                 className="field-input"
                 value={settings.business_phone ?? ""}
                 onChange={(e) => set("business_phone", e.target.value)}
               />
             </Field>
-            <Field label="Studio address">
+            <Field label="Studio address" htmlFor={`${fieldId}-address`}>
               <input
+                id={`${fieldId}-address`}
                 className="field-input"
                 value={settings.business_address ?? ""}
                 onChange={(e) => set("business_address", e.target.value)}
@@ -174,8 +179,9 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
           </div>
 
           <div className="space-y-5">
-            <Field label="Slot interval (minutes)" hint="How frequently start times are offered, e.g. every 30 minutes.">
+            <Field label="Slot interval (minutes)" htmlFor={`${fieldId}-interval`} hint="How frequently start times are offered, e.g. every 30 minutes.">
               <input
+                id={`${fieldId}-interval`}
                 type="number"
                 min={5}
                 step={5}
@@ -184,8 +190,9 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
                 onChange={(e) => set("slot_interval_minutes", Number(e.target.value))}
               />
             </Field>
-            <Field label="Booking notice (hours)" hint="Minimum hours before a class start time. Slots inside that window are hidden.">
+            <Field label="Booking notice (hours)" htmlFor={`${fieldId}-notice`} hint="Minimum hours before a class start time. Slots inside that window are hidden.">
               <input
+                id={`${fieldId}-notice`}
                 type="number"
                 min={0}
                 step={1}
@@ -194,8 +201,9 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
                 onChange={(e) => set("booking_notice_hours", Number(e.target.value))}
               />
             </Field>
-            <Field label="Time Zone" hint="Bookings, availability and booking notice use this time zone.">
+            <Field label="Time Zone" htmlFor={`${fieldId}-timezone`} hint="Bookings, availability and booking notice use this time zone.">
               <select
+                id={`${fieldId}-timezone`}
                 className="field-input"
                 value={settings.time_zone || DEFAULT_TIME_ZONE}
                 onChange={(e) => set("time_zone", e.target.value)}
@@ -229,7 +237,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
       </div>
 
       {error && (
-        <div className="mt-6 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+        <div role="alert" className="mt-6 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
           {error}
         </div>
       )}
@@ -248,15 +256,29 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
             "Save changes"
           )}
         </button>
+        {/* Announces the button's "Saved" state to screen readers. */}
+        <span role="status" className="sr-only">
+          {saved ? "Saved" : ""}
+        </span>
       </div>
     </div>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
-      <label className="field-label">{label}</label>
+      <label htmlFor={htmlFor} className="field-label">{label}</label>
       {children}
       {hint && <p className="mt-1.5 text-[12px] text-stone-400 leading-relaxed">{hint}</p>}
     </div>
