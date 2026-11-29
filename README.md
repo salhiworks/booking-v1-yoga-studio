@@ -44,3 +44,13 @@ The app reads/writes the following Supabase tables (existing schema is used as-i
   do not need read access to the `appointments` table.
 - Admin verification is robust: it never sign-outs on transient errors,
   uses `maybeSingle()`, and always finishes loading in a `finally` block.
+
+## Troubleshooting
+
+### Database setup is out of date
+
+The booking section shows "Online booking needs a database update." when this Supabase project was created with an earlier version of the setup SQL, before the booking rules (business time zone).
+
+- The Full Setup SQL is for a new, empty project; on an existing project it stops at the first table that already exists.
+- A site that isn't live yet: create a new Supabase project, run the latest Full Setup SQL from the guide, and update the two environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+- A live site with real bookings: don't delete anything; contact Profit Studio support at https://profitstudio.app/support for help updating the existing database.

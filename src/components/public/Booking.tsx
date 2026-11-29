@@ -30,7 +30,7 @@ type Step = 1 | 2 | 3 | 4;
 interface Props {
   services: Service[];
   settings: BusinessSettings | null;
-  loadError: boolean;
+  loadError: "setup" | "failed" | null;
   onRetryLoad: () => void;
   preselectedService: Service | null;
   onClearPreselect: () => void;
@@ -38,6 +38,9 @@ interface Props {
 
 const SETUP_TITLE = "Online booking isn't set up yet.";
 const SETUP_SQL = "Site owner: run the Full Setup SQL from the guide in the Supabase SQL Editor.";
+const UPDATE_TITLE = "Online booking needs a database update.";
+const UPDATE_SQL =
+  'Site owner: this database was set up with an earlier version of the guide. Don\'t run the Full Setup SQL again — it can\'t update existing tables. See "Database setup is out of date" in the project README.';
 const SETUP_TIME_ZONE = "Site owner: choose your business time zone in the dashboard Settings.";
 const LOAD_FAILED = "We couldn't load the available times. Please try again.";
 
@@ -78,7 +81,7 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
   const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [refError, setRefError] = useState(false);
+  const [refError, setRefError] = useState<"setup" | "failed" | null>(null);
   const [refReload, setRefReload] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(() => businessToday(timeZone ?? DEFAULT_TIME_ZONE));
 
@@ -103,20 +106,29 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
 
   // Load business hours and blocked dates once (publicly readable for availability)
   useEffect(() => {
-    setRefError(false);
+    setRefError(null);
     (async () => {
       const [hoursRes, blockedRes] = await Promise.all([
         supabase.from("business_hours").select("*").order("weekday"),
         supabase.from("blocked_dates").select("*"),
       ]);
-      setRefError(!!(hoursRes.error || blockedRes.error));
+      const errors = [hoursRes.error, blockedRes.error];
+      // A missing table means a new, empty Supabase project.
+      setRefError(
+        errors.some((e) => e?.code === "PGRST205" || e?.code === "42P01")
+          ? "setup"
+          : errors.some(Boolean)
+          ? "failed"
+          : null
+      );
       setBusinessHours(hoursRes.data ?? []);
       setBlockedDates(blockedRes.data ?? []);
     })();
   }, [refReload]);
 
   // Production never shows an empty or made-up schedule when loading failed: offer "try again".
-  const loadFailed = import.meta.env.PROD && (loadError || refError);
+  const loadFailed = import.meta.env.PROD && (!!loadError || !!refError);
+  const setupMissing = loadFailed && (loadError === "setup" || refError === "setup");
   const retryLoad = () => {
     if (loadError) onRetryLoad();
     if (refError) setRefReload((n) => n + 1);
@@ -125,7 +137,9 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
   // Shown instead of the class times when the time zone setting is unusable.
   const setupNotice: SetupNotice | null =
     timeZone === null
-      ? { title: SETUP_TITLE, detail: settings?.time_zone === undefined ? SETUP_SQL : SETUP_TIME_ZONE }
+      ? settings?.time_zone === undefined
+        ? { title: UPDATE_TITLE, detail: UPDATE_SQL }
+        : { title: SETUP_TITLE, detail: SETUP_TIME_ZONE }
       : null;
 
   // Group classes: several students may request the same class, so existing
@@ -226,7 +240,7 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
             Reserve your <span className="italic text-sage-500">yoga class.</span>
           </h2>
           <p className="mt-5 text-[16px] leading-relaxed text-ink-muted">
-            Four small steps. We'll send a quiet confirmation to your inbox.
+            Four small steps. The studio will confirm your spot by email.
           </p>
         </div>
 
@@ -289,7 +303,13 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
             <Stepper step={step} />
 
             <div className="mt-7 surface-raised p-6 md:p-9 min-h-[480px] flex flex-col">
-              {loadFailed && (
+              {setupMissing && (
+                <div className="my-auto text-center">
+                  <p className="text-ink font-medium">{SETUP_TITLE}</p>
+                  <p className="mt-2 text-[13.5px] text-ink-muted">{SETUP_SQL}</p>
+                </div>
+              )}
+              {loadFailed && !setupMissing && (
                 <div className="my-auto text-center">
                   <p className="text-ink font-medium">{LOAD_FAILED}</p>
                   <button onClick={retryLoad} className="btn-primary mt-5">
@@ -378,11 +398,11 @@ export function Booking({ services, settings, loadError, onRetryLoad, preselecte
                     >
                       {submitting ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" /> Reserving…
+                          <Loader2 className="w-4 h-4 animate-spin" /> Sending request…
                         </>
                       ) : (
                         <>
-                          Confirm reservation <ArrowRight className="w-4 h-4" />
+                          Request reservation <ArrowRight className="w-4 h-4" />
                         </>
                       )}
                     </button>
@@ -595,7 +615,7 @@ function Step2({
         </p>
 
         {notice && (
-          <div className="mt-5 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+          <div role="alert" className="mt-5 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
             {notice}
           </div>
         )}
@@ -671,10 +691,11 @@ function Step3({
 
       <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label className="field-label">Full name</label>
+          <label htmlFor="booking-name" className="field-label">Full name</label>
           <div className="relative">
             <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
             <input
+              id="booking-name"
               className="field-input pl-10"
               placeholder="Maya Patel"
               value={form.full_name}
@@ -683,10 +704,11 @@ function Step3({
           </div>
         </div>
         <div>
-          <label className="field-label">Email</label>
+          <label htmlFor="booking-email" className="field-label">Email</label>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
             <input
+              id="booking-email"
               type="email"
               className="field-input pl-10"
               placeholder="maya@example.com"
@@ -696,10 +718,11 @@ function Step3({
           </div>
         </div>
         <div>
-          <label className="field-label">Phone</label>
+          <label htmlFor="booking-phone" className="field-label">Phone</label>
           <div className="relative">
             <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
             <input
+              id="booking-phone"
               className="field-input pl-10"
               placeholder="(555) 123-4567"
               value={form.phone}
@@ -708,10 +731,11 @@ function Step3({
           </div>
         </div>
         <div className="md:col-span-2">
-          <label className="field-label">Notes (optional)</label>
+          <label htmlFor="booking-notes" className="field-label">Notes (optional)</label>
           <div className="relative">
             <MessageSquare className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-400" />
             <textarea
+              id="booking-notes"
               className="field-textarea pl-10"
               placeholder="Anything we should know — injuries, first class, props you'd like…"
               value={form.notes}
@@ -722,7 +746,7 @@ function Step3({
       </div>
 
       {error && (
-        <div className="mt-5 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+        <div role="alert" className="mt-5 rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
           {error}
         </div>
       )}
@@ -757,7 +781,7 @@ function Step4({
       <h3 className="font-display text-[36px] sm:text-[44px] leading-tight text-ink">
         Your request is in.
       </h3>
-      <p className="mt-3 text-ink-muted max-w-md">
+      <p role="status" className="mt-3 text-ink-muted max-w-md">
         Thank you, {success.full_name.split(" ")[0]}. Your request has been
         received — the studio will confirm your spot by email at {success.email}.
       </p>

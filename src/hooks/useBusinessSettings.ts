@@ -5,14 +5,15 @@ import type { BusinessSettings } from "@/types/database";
 interface State {
   settings: BusinessSettings | null;
   loading: boolean;
-  error: boolean;
+  // "setup": the table is missing (a new, empty Supabase project); "failed": anything else.
+  error: "setup" | "failed" | null;
   refresh: () => Promise<void>;
 }
 
 export function useBusinessSettings(): State {
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"setup" | "failed" | null>(null);
 
   const load = async () => {
     try {
@@ -21,7 +22,7 @@ export function useBusinessSettings(): State {
         .select("*")
         .limit(1)
         .maybeSingle();
-      setError(!!e);
+      setError(e ? (e.code === "PGRST205" || e.code === "42P01" ? "setup" : "failed") : null);
       setSettings(data ?? null);
     } finally {
       setLoading(false);

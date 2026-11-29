@@ -55,10 +55,11 @@ export function AdminLogin() {
 
         <form onSubmit={handleSubmit} className="surface-raised p-7 space-y-5">
           <div>
-            <label className="field-label">Email</label>
+            <label htmlFor="login-email" className="field-label">Email</label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
               <input
+                id="login-email"
                 type="email"
                 required
                 autoFocus
@@ -71,10 +72,11 @@ export function AdminLogin() {
           </div>
 
           <div>
-            <label className="field-label">Password</label>
+            <label htmlFor="login-password" className="field-label">Password</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
               <input
+                id="login-password"
                 type="password"
                 required
                 value={password}
@@ -86,7 +88,7 @@ export function AdminLogin() {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
+            <div role="alert" className="rounded-xl border border-clay-200 bg-clay-50 text-clay-500 px-4 py-3 text-[13.5px]">
               {error}
             </div>
           )}

@@ -5,7 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { combineDateAndTime, formatDateLong, formatHourLabel } from "@/lib/utils";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
-import { parseDateKey } from "@/lib/businessTime";
+import { businessNow, parseDateKey, resolveTimeZone } from "@/lib/businessTime";
+import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import type { Appointment, Service } from "@/types/database";
 
 interface Stats {
@@ -21,6 +22,7 @@ export function Overview() {
   const [loading, setLoading] = useState(true);
   // The studio's today (its time zone, not the device's).
   const todayKey = useBusinessToday();
+  const { settings, loading: settingsLoading, error: settingsError } = useBusinessSettings();
 
   useEffect(() => {
     (async () => {
@@ -55,7 +57,9 @@ export function Overview() {
     })();
   }, [todayKey]);
 
-  const today = new Date();
+  // The greeting follows the studio's clock (the device clock only while settings load or if the zone is unusable).
+  const timeZone = settingsLoading || settingsError ? null : resolveTimeZone(settings);
+  const today = timeZone ? businessNow(timeZone) : new Date();
   const greeting =
     today.getHours() < 12
       ? "Good morning"

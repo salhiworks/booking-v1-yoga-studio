@@ -211,6 +211,7 @@ function ServiceModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="w-9 h-9 rounded-full border border-stone-200 text-ink-muted hover:text-ink hover:bg-stone-100 flex items-center justify-center transition"
           >
             <X className="w-4 h-4" />

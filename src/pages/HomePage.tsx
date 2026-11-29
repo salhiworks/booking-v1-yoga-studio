@@ -13,19 +13,22 @@ export default function HomePage() {
   const { settings, error: settingsError, refresh: refreshSettings } = useBusinessSettings();
   const [services, setServices] = useState<Service[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
-  const [servicesError, setServicesError] = useState(false);
+  // "setup": the table is missing (a new, empty Supabase project); "failed": anything else.
+  const [servicesError, setServicesError] = useState<"setup" | "failed" | null>(null);
   const [servicesReload, setServicesReload] = useState(0);
   const [preselectedService, setPreselectedService] = useState<Service | null>(null);
 
   useEffect(() => {
-    setServicesError(false);
+    setServicesError(null);
     (async () => {
       const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("is_active", true)
         .order("price", { ascending: true });
-      setServicesError(!!error);
+      setServicesError(
+        error ? (error.code === "PGRST205" || error.code === "42P01" ? "setup" : "failed") : null
+      );
       setServices(data ?? []);
       setLoadingServices(false);
     })();
@@ -54,7 +57,11 @@ export default function HomePage() {
         <Booking
           services={services}
           settings={settings}
-          loadError={servicesError || settingsError}
+          loadError={
+            servicesError === "setup" || settingsError === "setup"
+              ? "setup"
+              : servicesError || settingsError
+          }
           onRetryLoad={() => {
             if (servicesError) setServicesReload((n) => n + 1);
             if (settingsError) refreshSettings();

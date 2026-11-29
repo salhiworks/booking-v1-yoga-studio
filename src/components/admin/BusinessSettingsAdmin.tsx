@@ -20,12 +20,34 @@ interface Props {
   onSaved?: () => void;
 }
 
+const TZ_REMINDER_KEY = "bookingV1:tzReminderDismissed";
+
+function readTzReminderDismissed(): boolean {
+  try {
+    return localStorage.getItem(TZ_REMINDER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function BusinessSettingsAdmin({ onSaved }: Props) {
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The time zone stored in the settings row (the reminder follows the saved value, not the select).
+  const [savedTimeZone, setSavedTimeZone] = useState<string>(DEFAULT_TIME_ZONE);
+  const [tzReminderDismissed, setTzReminderDismissed] = useState(readTzReminderDismissed);
+
+  const dismissTzReminder = () => {
+    setTzReminderDismissed(true);
+    try {
+      localStorage.setItem(TZ_REMINDER_KEY, "1");
+    } catch {
+      // Storage unavailable: the reminder stays hidden for this visit only.
+    }
+  };
 
   async function load() {
     setLoading(true);
@@ -36,6 +58,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
       .maybeSingle();
     if (data) {
       setSettings(data);
+      setSavedTimeZone(data.time_zone || DEFAULT_TIME_ZONE);
     } else {
       // Seed defaults so the admin has something to edit immediately
       const { data: inserted } = await supabase
@@ -44,6 +67,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
         .select()
         .maybeSingle();
       setSettings(inserted ?? null);
+      setSavedTimeZone(inserted?.time_zone || DEFAULT_TIME_ZONE);
     }
     setLoading(false);
   }
@@ -77,6 +101,7 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
     if (error) {
       setError(error.message);
     } else {
+      setSavedTimeZone(settings.time_zone || DEFAULT_TIME_ZONE);
       setSaved(true);
       onSaved?.();
       setTimeout(() => setSaved(false), 1500);
@@ -181,6 +206,19 @@ export function BusinessSettingsAdmin({ onSaved }: Props) {
                   </option>
                 ))}
               </select>
+              {savedTimeZone === DEFAULT_TIME_ZONE && !tzReminderDismissed && (
+                <p className="mt-1.5 text-[12px] text-stone-400 leading-relaxed">
+                  Is this your business's time zone? The sample setup uses {DEFAULT_TIME_ZONE}.
+                  Choose yours so available times and booking notice are right.{" "}
+                  <button
+                    type="button"
+                    onClick={dismissTzReminder}
+                    className="font-medium text-ink underline underline-offset-2"
+                  >
+                    It's correct
+                  </button>
+                </p>
+              )}
             </Field>
           </div>
 
