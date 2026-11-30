@@ -43,11 +43,11 @@ export function Hero({ settings, onBookClick }: Props) {
           </div>
 
           <div className="mt-12 flex items-center gap-8">
-            <Stat label="Years of practice" value="12+" />
+            <Stat label="Class booking" value="Online" />
             <div className="w-px h-10 bg-stone-200" />
-            <Stat label="Weekly classes" value="40" />
+            <Stat label="Levels welcome" value="All" />
             <div className="w-px h-10 bg-stone-200" />
-            <Stat label="Certified instructors" value="6" />
+            <Stat label="Sessions too" value="Private" />
           </div>
         </div>
 
@@ -83,14 +83,14 @@ export function Hero({ settings, onBookClick }: Props) {
               />
             </div>
 
-            {/* Floating quote card */}
+            {/* Floating note card */}
             <div className="hidden lg:flex absolute -right-4 -top-4 w-[230px] surface-raised p-5 flex-col gap-3 animate-fadeUp" style={{ animationDelay: "360ms" }}>
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-sage-100 text-sage-500 flex items-center justify-center text-xs font-medium">A</span>
-                <div className="text-[11px] text-stone-400 uppercase tracking-wider2">Anika · Restorative</div>
+                <span className="w-7 h-7 rounded-full bg-sage-100 text-sage-500 flex items-center justify-center text-xs font-medium"><Sparkles className="w-3.5 h-3.5" /></span>
+                <div className="text-[11px] text-stone-400 uppercase tracking-wider2">Before your class</div>
               </div>
               <p className="text-[13px] leading-relaxed text-ink-soft italic">
-                "Forty-five minutes that quietly resets the whole week."
+                Arrive a few minutes early, settle onto your mat, and follow the breath.
               </p>
             </div>
           </div>

@@ -23,7 +23,7 @@ export function Services({ services, loading, onBook }: Props) {
           </div>
           <p className="lg:max-w-sm text-[15px] leading-relaxed text-ink-muted">
             From slow, grounding restorative sessions to vibrant Vinyasa flows
-            — each class is taught by certified instructors who hold space with
+            — each class is taught by instructors who hold space with
             care and intention.
           </p>
         </div>

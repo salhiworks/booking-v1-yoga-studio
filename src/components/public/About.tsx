@@ -14,8 +14,8 @@ const pillars = [
   },
   {
     icon: HandHeart,
-    title: "Skilled instruction",
-    text: "Our certified instructors hold space with care, attention, and quiet expertise.",
+    title: "Attentive instruction",
+    text: "Our instructors hold space with care and attention, at your pace.",
   },
   {
     icon: Sun,
@@ -57,7 +57,7 @@ export function About() {
               </div>
               <div className="col-span-3 row-span-2 row-start-5 surface-raised p-5 flex flex-col justify-center">
                 <div className="text-[11px] uppercase tracking-wider2 text-stone-400 mb-1">
-                  Est. 2014
+                  The studio
                 </div>
                 <p className="font-display text-[20px] leading-tight text-ink italic">
                   A space made simply for the practice.
