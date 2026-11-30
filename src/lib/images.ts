@@ -43,7 +43,7 @@ export function imageForService(name: string): string {
   if (n.includes("vinyasa") || n.includes("flow") || n.includes("hatha"))
     return "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1000&q=80";
   if (n.includes("restor") || n.includes("yin") || n.includes("gentle"))
-    return "https://images.unsplash.com/photo-1591291621060-89264a9c14f3?auto=format&fit=crop&w=1000&q=80";
+    return "https://images.unsplash.com/photo-1593810450967-f9c42742e326?auto=format&fit=crop&w=1000&q=80";
   if (n.includes("private") || n.includes("one-on-one") || n.includes("1-on-1"))
     return "https://images.unsplash.com/photo-1599447421416-3414500d18a5?auto=format&fit=crop&w=1000&q=80";
   if (n.includes("prenatal") || n.includes("mother"))
@@ -51,6 +51,6 @@ export function imageForService(name: string): string {
   if (n.includes("medit") || n.includes("breath") || n.includes("mindful"))
     return "https://images.unsplash.com/photo-1474418397713-7ede21d49118?auto=format&fit=crop&w=1000&q=80";
   if (n.includes("power") || n.includes("ashtanga") || n.includes("dynamic"))
-    return "https://images.unsplash.com/photo-1611691543370-58539d44fd2d?auto=format&fit=crop&w=1000&q=80";
+    return "https://images.unsplash.com/photo-1588286840104-8957b019727f?auto=format&fit=crop&w=1000&q=80";
   return "https://images.unsplash.com/photo-1545389336-cf090694435e?auto=format&fit=crop&w=1000&q=80";
 }
